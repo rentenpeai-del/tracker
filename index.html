@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tap Tap players</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; background: #232326; }
+  body { box-sizing: border-box; min-height: 100vh; padding: clamp(10px, 3vw, 40px); }
+  .tt-page { max-width: 1320px; margin: 0 auto; box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45); }
+  .tt-updated { margin: -10px 0 0; color: #737373; font-size: 12px; }
+  .dash-skeleton { color: transparent !important; background: rgba(255, 255, 255, 0.07); border-radius: 8px; }
+  .dash-skeleton > * { visibility: hidden; }
+  .tt-page {
+    --tt-side: #0b0b0b; --tt-main: #111111; --tt-card: #181818; --tt-raised: #222222; --tt-line: rgba(255, 255, 255, 0.07);
+    --tt-text: #fafafa; --tt-muted: #a3a3a3; --tt-faint: #737373; --tt-good: #34d399;
+    --color-fg: var(--tt-text); --color-fg-muted: var(--tt-muted); --color-bg: var(--tt-main); --color-panel: var(--tt-card); --color-border-line: var(--tt-line);
+    color-scheme: dark; container-type: inline-size;
+    border-radius: 18px; overflow: hidden; overflow: clip; background: var(--tt-side); color: var(--tt-text);
+    font-family: "Geist", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased;
+  }
+  .tt-shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); }
+
+  /* Sidebar */
+  .tt-side { position: sticky; top: 0; align-self: start; box-sizing: border-box; min-height: min(86vh, 720px); max-height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding: 20px 14px; min-width: 0; }
+  .tt-brand { display: flex; align-items: center; gap: 10px; padding: 2px 8px; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+  .tt-logo { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--tt-text); }
+  .tt-logo::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--tt-side); }
+  .tt-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 38px; border-radius: 11px; background: var(--tt-card); border: 1px solid var(--tt-line); color: var(--tt-muted); }
+  .tt-search:focus-within { border-color: rgba(255, 255, 255, 0.28); }
+  .tt-search-input { flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--tt-text); font: inherit; }
+  .tt-search-input::placeholder { color: var(--tt-muted); opacity: 1; }
+  .tt-nav { display: flex; flex-direction: column; gap: 2px; }
+  .tt-nav-label { margin: 0; padding: 4px 8px 6px; color: var(--tt-faint); font-size: 12px; font-weight: 500; }
+  .tt-nav-label + .tt-nav-item ~ .tt-nav-label { margin-top: 16px; }
+  .tt-nav-item { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; margin: 0; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--tt-muted); font: inherit; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; }
+  .tt-nav-item:hover { color: var(--tt-text); background: rgba(255, 255, 255, 0.04); }
+  .tt-nav-item.tt-on { color: var(--tt-text); background: var(--tt-raised); }
+  .tt-nav-item:focus-visible, .tt-tab:focus-visible { outline: 2px solid var(--tt-text); outline-offset: -2px; }
+  .tt-icon { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .tt-side-foot { margin-top: auto; padding: 14px 14px 12px; border-radius: 14px; background: var(--tt-card); border: 1px solid var(--tt-line); }
+  .tt-live { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--tt-good); font-size: 13px; font-weight: 500; }
+  .tt-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tt-good); }
+  .tt-foot-list { margin: 0; padding: 0 0 0 4px; list-style: none; color: var(--tt-muted); font-size: 13px; }
+  .tt-foot-list li { position: relative; padding: 4px 0 4px 16px; }
+  .tt-foot-list li::before { content: ""; position: absolute; left: 2px; top: 12px; width: 4px; height: 4px; border-radius: 50%; background: var(--tt-faint); }
+
+  /* Main */
+  .tt-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 22px; background: var(--tt-main); border-left: 1px solid var(--tt-line); }
+  .tt-title { margin: 0 0 2px; font-size: 19px; font-weight: 500; letter-spacing: -0.01em; color: var(--tt-text); }
+  .tt-card { min-width: 0; padding: 22px 24px; border-radius: 16px; background: var(--tt-card); border: 1px solid var(--tt-line); }
+  .tt-label { margin: 0; color: #d4d4d4; font-size: 13px; font-weight: 500; }
+  .tt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
+  .tt-kpi-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 20px; }
+  .tt-badge { display: inline-flex; align-items: center; gap: 6px; color: var(--tt-good); font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .tt-kpi-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .tt-num { display: inline-block; min-width: 1ch; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; color: var(--tt-text); font-variant-numeric: tabular-nums; }
+  .tt-kpi-note { color: var(--tt-muted); font-size: 13px; white-space: nowrap; }
+  .tt-good { color: var(--tt-good); font-weight: 500; }
+
+  .tt-chart-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
+  .tt-chart-head .tt-num { margin-top: 6px; font-size: 30px; }
+  .tt-chart-by { display: inline-flex; align-items: center; gap: 8px; margin: 2px 0 0; color: var(--tt-muted); font-size: 13px; }
+  .tt-chart-by b { color: var(--tt-text); font-weight: 500; }
+  .tt-chart-cap { margin: 6px 0 14px; color: var(--tt-faint); font-size: 12px; }
+  .tt-chart { position: relative; min-height: 240px; }
+  .tt-chart svg { display: block; width: 100%; height: 240px; overflow: visible; }
+  .tt-chart .tt-grid { stroke: rgba(255, 255, 255, 0.09); stroke-dasharray: 4 4; }
+  .tt-chart .tt-tick { fill: var(--tt-muted); font-size: 11px; }
+  .tt-chart .tt-line { fill: none; stroke: #e5e5e5; stroke-width: 1.5; stroke-linejoin: round; }
+  .tt-chart .tt-rule { stroke: rgba(255, 255, 255, 0.55); stroke-width: 1; }
+  .tt-chart .tt-point { fill: var(--tt-text); stroke: var(--tt-card); stroke-width: 2; }
+  .tt-chart-note { margin: 0; padding: 96px 0; text-align: center; color: var(--tt-muted); font-size: 13px; }
+  .tt-tip { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; padding: 8px 12px; border-radius: 10px; background: #262626; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); font-size: 12px; white-space: nowrap; }
+  .tt-tip-when { color: var(--tt-muted); margin-bottom: 4px; }
+  .tt-tip-row { display: flex; align-items: center; gap: 8px; color: var(--tt-text); font-size: 13px; }
+  .tt-tip-row b { margin-left: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tt-tip-row i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tt-text); }
+  .tt-tip-soc { color: var(--tt-muted); margin-top: 2px; padding-left: 16px; }
+
+  .tt-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 10px; }
+  .tt-count { color: var(--tt-muted); font-size: 12px; }
+  .tt-tabs { display: flex; gap: 4px; margin-bottom: 4px; border-bottom: 1px solid var(--tt-line); overflow-x: auto; }
+  .tt-tab { flex: none; margin: 0 0 -1px; padding: 10px 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--tt-muted); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+  .tt-tab:hover { color: var(--tt-text); }
+  .tt-tab.tt-on { color: var(--tt-text); border-bottom-color: var(--tt-text); }
+  .tt-scroll { overflow-x: auto; min-height: 120px; }
+  .tt-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .tt-table th { text-align: left; white-space: nowrap; padding: 12px 16px 10px 0; color: var(--tt-faint); font-size: 12px; font-weight: 500; border-bottom: 1px solid var(--tt-line); }
+  .tt-table td { padding: 13px 16px 13px 0; border-bottom: 1px solid var(--tt-line); vertical-align: middle; color: var(--tt-text); }
+  .tt-table tbody tr:last-child td { border-bottom: 0; }
+  .tt-table tbody tr:hover td { background: rgba(255, 255, 255, 0.025); }
+  .tt-table .tt-right { text-align: right; padding-right: 0; }
+  .tt-table .tt-nowrap { white-space: nowrap; }
+  .tt-table .tt-name { font-weight: 500; }
+  .tt-table .tt-soft { color: var(--tt-muted); }
+  .tt-table .tt-score { font-weight: 600; }
+  .tt-table .tt-soc::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 2px; background: var(--tt-faint); }
+  .tt-table .tt-soc-a::before { background: var(--tt-text); }
+  .tt-table .tt-chip { display: inline-block; padding: 3px 10px; border-radius: 999px; background: var(--tt-raised); color: var(--tt-muted); font-size: 12px; font-weight: 500; }
+  .tt-table .tt-note { color: var(--tt-muted); border-bottom: 0; }
+
+  @container (max-width: 780px) {
+    .tt-shell { grid-template-columns: minmax(0, 1fr); }
+    .tt-side { position: static; min-height: 0; max-height: none; overflow: visible; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; }
+    .tt-search { flex: 1 1 180px; }
+    .tt-nav, .tt-side-foot { display: none; }
+    .tt-main { padding: 16px; border-left: 0; border-top: 1px solid var(--tt-line); }
+    .tt-card { padding: 18px; }
+  }
+  .tt-page [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="tt-page">
+  <div class="tt-shell">
+    <aside class="tt-side" aria-label="Dashboard menu">
+      <div class="tt-brand"><span class="tt-logo" aria-hidden="true"></span><span>Tap Tap</span></div>
+      <label class="tt-search">
+        <svg class="tt-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+        <input class="tt-search-input" id="player-search" type="search" placeholder="Search players…" aria-label="Search players" autocomplete="off">
+      </label>
+      <nav class="tt-nav" aria-label="Sections">
+        <p class="tt-nav-label">Dashboard</p>
+        <button type="button" class="tt-nav-item tt-on" data-goto="totals">
+          <svg class="tt-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
+          Overview
+        </button>
+        <button type="button" class="tt-nav-item" data-goto="scores">
+          <svg class="tt-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13.5h12"/><path d="M2.5 10.5 6 6.5l3 2.5 4.5-5.5"/></svg>
+          Scores
+        </button>
+        <button type="button" class="tt-nav-item" data-goto="players">
+          <svg class="tt-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 13.5c.4-2.4 2.2-3.8 4.5-3.8s4.1 1.4 4.5 3.8"/><path d="M10.5 3.2a2.5 2.5 0 0 1 0 4.6"/><path d="M12.4 10.2c1.2.6 1.9 1.7 2.1 3.3"/></svg>
+          Players
+        </button>
+        <p class="tt-nav-label">Source</p>
+        <a class="tt-nav-item" href="https://docs.google.com/spreadsheets/d/1arAs-DyTSnZjcQdsEvAi_iMZLz2vtoyJEFA4O51FvTI/edit?usp=sharing" target="_blank" rel="noopener noreferrer">
+          <svg class="tt-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M2.5 6.5h11M2.5 10h11M6.5 6.5v7"/></svg>
+          Google Sheet
+        </a>
+      </nav>
+      <div class="tt-side-foot">
+        <p class="tt-live"><span class="tt-dot" aria-hidden="true"></span>Live</p>
+        <ul class="tt-foot-list">
+          <li>Reads both society tabs</li>
+          <li>Refreshes every 30 seconds</li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="tt-main">
+      <h1 class="tt-title" id="title">Tap Tap players</h1>
+      <p class="tt-updated" id="tt-updated" role="status">Loading…</p>
+
+      <section class="tt-tiles" id="totals" aria-label="Player totals">
+        <div class="tt-card" id="tile-kanakia" data-embeddable>
+          <div class="tt-kpi-top">
+            <p class="tt-label">Kanakia Sevens players</p>
+            <span class="tt-badge"><span class="tt-dot" aria-hidden="true"></span><span data-draw="played-kanakia" data-source="summary" data-field="kanakia_played" data-row="0">—</span> played</span>
+          </div>
+          <div class="tt-kpi-main">
+            <span class="tt-num dash-skeleton" data-draw="n-kanakia" data-source="summary" data-field="kanakia" data-row="0" data-fetchpriority="high">—</span>
+            <span class="tt-kpi-note"><span data-draw="share-kanakia" data-source="summary" data-field="kanakia_share" data-row="0">—</span> of all players</span>
+          </div>
+        </div>
+        <div class="tt-card" id="tile-oberoi" data-embeddable>
+          <div class="tt-kpi-top">
+            <p class="tt-label">Oberoi Towers players</p>
+            <span class="tt-badge"><span class="tt-dot" aria-hidden="true"></span><span data-draw="played-oberoi" data-source="summary" data-field="oberoi_played" data-row="0">—</span> played</span>
+          </div>
+          <div class="tt-kpi-main">
+            <span class="tt-num dash-skeleton" data-draw="n-oberoi" data-source="summary" data-field="oberoi" data-row="0" data-fetchpriority="high">—</span>
+            <span class="tt-kpi-note"><span data-draw="share-oberoi" data-source="summary" data-field="oberoi_share" data-row="0">—</span> of all players</span>
+          </div>
+        </div>
+        <div class="tt-card" id="tile-total" data-embeddable>
+          <div class="tt-kpi-top">
+            <p class="tt-label">Total players</p>
+            <span class="tt-badge"><span class="tt-dot" aria-hidden="true"></span><span data-draw="played-total" data-source="summary" data-field="total_played" data-row="0">—</span> played</span>
+          </div>
+          <div class="tt-kpi-main">
+            <span class="tt-num dash-skeleton" data-draw="n-total" data-source="summary" data-field="total" data-row="0" data-fetchpriority="high">—</span>
+            <span class="tt-kpi-note"><span data-draw="share-played" data-source="summary" data-field="played_share" data-row="0">—</span> have played</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="tt-card" id="scores" data-embeddable>
+        <div class="tt-chart-head">
+          <div>
+            <p class="tt-label">Top score</p>
+            <div class="tt-num dash-skeleton" data-draw="top-score" data-source="summary" data-field="top_score" data-row="0">—</div>
+          </div>
+          <p class="tt-chart-by" id="top-line"><span class="tt-dot" aria-hidden="true"></span><b data-draw="top-name" data-source="summary" data-field="top_name" data-row="0">—</b><span data-draw="top-society" data-source="summary" data-field="top_society" data-row="0">—</span></p>
+        </div>
+        <p class="tt-chart-cap">Score of every game, in the order the games were played.</p>
+        <div class="tt-chart" data-draw="score-chart" data-source="games"></div>
+      </section>
+
+      <section class="tt-card" id="players">
+        <div class="tt-bar">
+          <h2 class="tt-label" id="players-heading">Players</h2>
+          <span class="tt-count"><span data-draw="shown" data-source="players">—</span> shown</span>
+        </div>
+        <div class="tt-tabs" role="group" aria-label="Society">
+          <button type="button" class="tt-tab tt-on" data-society="" aria-pressed="true">All societies</button>
+          <button type="button" class="tt-tab" data-society="Kanakia Sevens" aria-pressed="false">Kanakia Sevens</button>
+          <button type="button" class="tt-tab" data-society="Oberoi Towers" aria-pressed="false">Oberoi Towers</button>
+        </div>
+        <div class="tt-scroll tt-wait dash-skeleton">
+          <table class="tt-table" id="players-table" data-source="players" data-row-key="society,entry_id">
+            <thead>
+              <tr>
+                <th data-field="name">Name</th>
+                <th data-field="mobile">Contact number</th>
+                <th data-field="society">Society</th>
+                <th data-field="wing">Wing</th>
+                <th data-field="flat">Flat no.</th>
+                <th class="tt-right" data-field="score">Score</th>
+              </tr>
+            </thead>
+            <tbody data-draw="rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+  // Reads the two tabs of the Google Sheet straight from Google (the sheet must stay
+  // shared as "Anyone with the link can view") and feeds the page below.
+  const SHEET_ID = '1arAs-DyTSnZjcQdsEvAi_iMZLz2vtoyJEFA4O51FvTI';
+  const TABS = {kanakia: {gid: '0'}, oberoi: {gid: '1265272412'}};
+
+  const dash = (window.dash = (() => {
+    const sources = {}, loaders = {}, calcs = {}, draws = {}, watchers = [], memo = {};
+    let version = 0;
+    Object.keys(TABS).forEach((id) => { sources[id] = {status: 'loading', data: null, refreshing: false, message: ''}; });
+
+    const parseCSV = (text) => {
+      const rows = [];
+      let row = [], cell = '', quoted = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (quoted) {
+          if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+          else cell += ch;
+        } else if (ch === '"') quoted = true;
+        else if (ch === ',') { row.push(cell); cell = ''; }
+        else if (ch === '\n' || ch === '\r') {
+          if (ch === '\r' && text[i + 1] === '\n') i++;
+          row.push(cell); rows.push(row); row = []; cell = '';
+        } else cell += ch;
+      }
+      if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+      return rows;
+    };
+
+    // Three ways to read a tab, tried in turn; the one that worked is tried first next time.
+    //  1. Google's CSV export: exact cell values. Works when this page is on a web address.
+    //  2. The same data from Google's chart feed as CSV.
+    //  3. The chart feed loaded as a script: the only one Google allows when this file
+    //     is opened straight from a computer (double-click) instead of from a web address.
+    const base = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID;
+    const readText = async (url) => {
+      const res = await fetch(url, {cache: 'no-store'});
+      if (!res.ok) throw new Error('Google Sheets answered ' + res.status);
+      const text = await res.text();
+      if (/^\s*<(!doctype|html)/i.test(text)) throw new Error('The sheet is not shared by link');
+      return parseCSV(text);
+    };
+    let calls = 0;
+    const readScript = (tab) => new Promise((resolve, reject) => {
+      const name = '__ttSheet' + Date.now().toString(36) + (calls++);
+      const tag = document.createElement('script');
+      const done = (fn, value) => { clearTimeout(timer); delete window[name]; tag.remove(); fn(value); };
+      const timer = setTimeout(() => done(reject, new Error('Google Sheets did not answer in time')), 20000);
+      window[name] = (reply) => {
+        if (!reply || reply.status === 'error' || !reply.table) { done(reject, new Error('Google Sheets could not read this tab')); return; }
+        const cols = reply.table.cols || [];
+        const values = [cols.map((c) => c.label || '')];
+        (reply.table.rows || []).forEach((r) => {
+          values.push(cols.map((c, i) => {
+            const cell = r.c && r.c[i];
+            if (!cell || cell.v == null) return '';
+            if (typeof cell.v === 'number') return String(cell.v);
+            return String(cell.f != null ? cell.f : cell.v);
+          }));
+        });
+        done(resolve, values);
+      };
+      tag.onerror = () => done(reject, new Error('The sheet is not shared by link, or there is no connection'));
+      tag.src = base + '/gviz/tq?tqx=out:json;responseHandler:' + name + '&headers=1&gid=' + tab.gid + '&_=' + Date.now();
+      document.head.appendChild(tag);
+    });
+    const ways = [
+      (tab) => readText(base + '/export?format=csv&gid=' + tab.gid),
+      (tab) => readText(base + '/gviz/tq?tqx=out:csv&headers=1&gid=' + tab.gid),
+      readScript,
+    ];
+    let preferred = 0;
+    const fetchTab = async (tab) => {
+      let last = null;
+      for (let k = 0; k < ways.length; k++) {
+        const i = (preferred + k) % ways.length;
+        try {
+          const values = await ways[i](tab);
+          preferred = i;
+          return values;
+        } catch (e) { last = e; }
+      }
+      throw last;
+    };
+
+    const render = () => {
+      watchers.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
+      Object.keys(draws).forEach(drawOne);
+      const note = document.getElementById('tt-updated');
+      if (note) {
+        const failed = Object.values(sources).some((s) => s.message);
+        document.querySelectorAll('.tt-live').forEach((el) => { el.style.opacity = failed ? '0.45' : ''; });
+        const times = Object.values(sources).map((s) => s.at).filter(Boolean);
+        note.textContent = failed
+          ? 'The Google Sheet could not be read just now. Check it is still shared as "Anyone with the link can view". Trying again shortly.'
+          : times.length ? 'Updated ' + new Date(Math.min.apply(null, times)).toLocaleTimeString() : 'Loading…';
+      }
+    };
+    const drawOne = (name) => {
+      document.querySelectorAll('[data-draw="' + name + '"]').forEach((el) => {
+        if (el.closest('[hidden]')) return;
+        try { draws[name](el); } catch (e) { console.error(e); }
+      });
+    };
+
+    const load = async (id) => {
+      const s = sources[id];
+      if (s.status === 'ok') s.refreshing = true; else s.status = 'loading';
+      render();
+      try {
+        const values = await fetchTab(TABS[id]);
+        const out = loaders[id].fn({answer: {values: values}, items: [{values: values}]});
+        s.data = Array.isArray(out) ? out : out.rows;
+        s.status = 'ok';
+        s.message = '';
+        s.at = Date.now();
+      } catch (e) {
+        s.message = String((e && e.message) || e);
+        if (!s.data) s.status = 'error';
+      }
+      s.refreshing = false;
+      version++;
+      render();
+    };
+
+    return {
+      colors: ['#fafafa', '#a3a3a3', '#737373'],
+      loader: (id, def) => { loaders[id] = def; },
+      calc: (id, def) => { calcs[id] = def; },
+      onData: (fn) => { watchers.push(fn); },
+      draw: (name, fn) => { if (fn) draws[name] = fn; else if (draws[name]) drawOne(name); },
+      refresh: (id) => load(id),
+      data: (id) => {
+        if (sources[id]) {
+          const s = sources[id];
+          return {status: s.status, data: s.data || [], refreshing: s.refreshing, message: s.message};
+        }
+        const c = calcs[id];
+        if (!c) return {status: 'missing', data: null};
+        const inputs = c.inputs.map((input) => dash.data(input));
+        const waiting = inputs.find((input) => input.status !== 'ok');
+        if (waiting) return {status: waiting.status, data: null};
+        if (!memo[id] || memo[id].version !== version) memo[id] = {version: version, data: c.fn.apply(null, inputs.map((input) => input.data))};
+        return {status: 'ok', data: memo[id].data, refreshing: inputs.some((input) => input.refreshing)};
+      },
+      start: () => {
+        Object.keys(TABS).forEach(load);
+        let queued = false;
+        const again = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; render(); }); };
+        const page = document.querySelector('.tt-page');
+        if (window.ResizeObserver && page) new ResizeObserver(again).observe(page);
+        else window.addEventListener('resize', again);
+      },
+    };
+  })());
+</script>
+
+<script>
+  // One Google Sheets tab -> one row per entry. Columns are found by header name,
+  // so the tab keeps working if columns are moved or added.
+  const readTab = ({answer, items}) => {
+    const parse = (x) => {
+      if (typeof x !== 'string') return x;
+      try { return JSON.parse(x); } catch (e) { return null; }
+    };
+    const grid = (x) => {
+      x = parse(x);
+      if (!x || typeof x !== 'object') return null;
+      if (Array.isArray(x.values)) return x.values;
+      if (x.content && Array.isArray(x.content.values)) return x.content.values;
+      if (typeof x.range === 'string') return [];
+      return null;
+    };
+    let values = grid(answer);
+    if (!values && Array.isArray(items)) {
+      for (const item of items) { values = grid(item); if (values) break; }
+    }
+    if (!values) throw new Error('Google Sheets returned no cells for this tab.');
+    const columns = ['entry_id', 'name', 'mobile', 'wing', 'flat', 'score', 'played_at'];
+    if (!values.length) return {columns: columns, rows: []};
+
+    const header = values[0].map((h) => String(h == null ? '' : h).trim().toLowerCase());
+    const at = (name) => header.indexOf(name);
+    const col = {entry_id: at('entry id'), name: at('name'), mobile: at('mobile'), wing: at('wing'), flat: at('flat no.'), score: at('score')};
+    const missing = Object.keys(col).filter((k) => col[k] < 0);
+    if (missing.length) throw new Error('The sheet is missing these columns: ' + missing.join(', '));
+    const playedAt = at('game played at');
+
+    const text = (row, i) => String(i < 0 || row[i] == null ? '' : row[i]).trim();
+    const rows = [];
+    values.slice(1).forEach((row, i) => {
+      const name = text(row, col.name);
+      const id = text(row, col.entry_id);
+      if (!name && !id) return;
+      const raw = text(row, col.score);
+      const score = raw === '' || isNaN(Number(raw)) ? null : Number(raw);
+      rows.push({
+        entry_id: id || 'row ' + (i + 2),
+        name: name,
+        mobile: text(row, col.mobile),
+        wing: text(row, col.wing),
+        flat: text(row, col.flat),
+        score: score,
+        played_at: text(row, playedAt),
+      });
+    });
+    return {columns: columns, rows: rows};
+  };
+
+  dash.loader('kanakia', {description: 'Turns the Kanakia Sevens tab into one row per entry, keeping only the columns this page shows.', fn: readTab});
+  dash.loader('oberoi', {description: 'Turns the Oberoi Towers tab into one row per entry, keeping only the columns this page shows.', fn: readTab});
+
+  dash.calc('players', {
+    title: 'All players',
+    description: 'Entries from both society tabs in one list, highest score first. Entries with no score yet come last.',
+    inputs: ['kanakia', 'oberoi'],
+    fn: (kanakia, oberoi) => {
+      const tag = (rows, society) => (rows || []).map((r) => ({
+        society: society, entry_id: r.entry_id, name: r.name, mobile: r.mobile, wing: r.wing, flat: r.flat, score: r.score,
+      }));
+      const all = tag(kanakia, 'Kanakia Sevens').concat(tag(oberoi, 'Oberoi Towers'));
+      return all.sort((a, b) => {
+        if (a.score == null && b.score == null) return a.name.localeCompare(b.name);
+        if (a.score == null) return 1;
+        if (b.score == null) return -1;
+        return b.score - a.score || a.name.localeCompare(b.name);
+      });
+    },
+  });
+
+  dash.calc('games', {
+    title: 'Games played',
+    description: 'Every entry that has a score, from both society tabs, in the order the games were played.',
+    inputs: ['kanakia', 'oberoi'],
+    fn: (kanakia, oberoi) => {
+      const months = {jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11};
+      // "24 Dec 2026, 11:39:36 PM" -> a number that sorts by time
+      const when = (s) => {
+        const m = /^(\d{1,2}) ([A-Za-z]{3})[A-Za-z]* (\d{4}), (\d{1,2}):(\d{2}):(\d{2}) ([AP]M)$/i.exec(s || '');
+        if (!m || months[m[2].toLowerCase()] == null) return null;
+        const hour = (Number(m[4]) % 12) + (m[7].toUpperCase() === 'PM' ? 12 : 0);
+        return Date.UTC(Number(m[3]), months[m[2].toLowerCase()], Number(m[1]), hour, Number(m[5]), Number(m[6]));
+      };
+      const all = [];
+      const add = (rows, society) => (rows || []).forEach((r) => {
+        if (r.score != null) all.push({society: society, entry_id: r.entry_id, name: r.name, score: r.score, played_at: r.played_at, t: when(r.played_at), seq: all.length});
+      });
+      add(kanakia, 'Kanakia Sevens');
+      add(oberoi, 'Oberoi Towers');
+      all.sort((a, b) => (a.t == null) - (b.t == null) || (a.t == null ? 0 : a.t - b.t) || a.seq - b.seq);
+      return all.map((r, i) => ({order: i + 1, society: r.society, entry_id: r.entry_id, name: r.name, score: r.score, played_at: r.played_at}));
+    },
+  });
+
+  dash.calc('summary', {
+    title: 'Player totals',
+    description: 'Entries on each society tab, how many of them have played (have a score), each as a whole-number share, and the highest score so far. Every row of the sheet counts as one player.',
+    inputs: ['kanakia', 'oberoi'],
+    fn: (kanakia, oberoi) => {
+      const k = kanakia || [];
+      const o = oberoi || [];
+      const played = (rows) => rows.filter((r) => r.score != null).length;
+      const share = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
+      let top = null;
+      const scan = (rows, society) => rows.forEach((r) => {
+        if (r.score != null && (!top || r.score > top.score)) top = {score: r.score, name: r.name, society: society};
+      });
+      scan(k, 'Kanakia Sevens');
+      scan(o, 'Oberoi Towers');
+      const total = k.length + o.length;
+      const totalPlayed = played(k) + played(o);
+      return [{
+        kanakia: k.length,
+        oberoi: o.length,
+        total: total,
+        kanakia_played: played(k),
+        oberoi_played: played(o),
+        total_played: totalPlayed,
+        kanakia_share: share(k.length, total),
+        oberoi_share: share(o.length, total),
+        played_share: share(totalPlayed, total),
+        top_score: top ? top.score : null,
+        top_name: top ? top.name : null,
+        top_society: top ? top.society : null,
+      }];
+    },
+  });
+</script>
+
+<script>
+  const fmt = d3.format(',');
+  const state = {society: '', q: ''};
+
+  const summaryField = (name, key, show) => dash.draw(name, (el) => {
+    const s = dash.data('summary');
+    const row = s.status === 'ok' && Array.isArray(s.data) ? s.data[0] : null;
+    const v = row ? row[key] : null;
+    el.textContent = v == null ? '—' : show(v);
+    el.classList.toggle('dash-skeleton', s.status === 'loading');
+  });
+  const pct = (v) => fmt(v) + '%';
+  summaryField('n-kanakia', 'kanakia', fmt);
+  summaryField('n-oberoi', 'oberoi', fmt);
+  summaryField('n-total', 'total', fmt);
+  summaryField('played-kanakia', 'kanakia_played', fmt);
+  summaryField('played-oberoi', 'oberoi_played', fmt);
+  summaryField('played-total', 'total_played', fmt);
+  summaryField('share-kanakia', 'kanakia_share', pct);
+  summaryField('share-oberoi', 'oberoi_share', pct);
+  summaryField('share-played', 'played_share', pct);
+  summaryField('top-score', 'top_score', fmt);
+  summaryField('top-name', 'top_name', String);
+  summaryField('top-society', 'top_society', String);
+
+  // The table: the society tab and the search box decide which rows show.
+  const visible = (rows) => {
+    const q = state.q.trim().toLowerCase();
+    return rows.filter((r) => (!state.society || r.society === state.society)
+      && (!q || [r.name, r.mobile, r.society, r.wing, r.flat].join(' ').toLowerCase().includes(q)));
+  };
+
+  dash.draw('shown', (el) => {
+    const p = dash.data('players');
+    el.textContent = p.status === 'ok' && Array.isArray(p.data) ? fmt(visible(p.data).length) : '—';
+  });
+
+  dash.draw('rows', (tbody) => {
+    const p = dash.data('players');
+    const cell = (value, cls) => {
+      const td = document.createElement('td');
+      td.textContent = value;
+      if (cls) td.className = cls;
+      return td;
+    };
+    const note = (words) => {
+      const tr = document.createElement('tr');
+      const td = cell(words, 'tt-note');
+      td.colSpan = 6;
+      tr.append(td);
+      return tr;
+    };
+    if (p.status === 'error') { tbody.replaceChildren(note('The players could not be loaded. Reload the page to try again.')); return; }
+    if (p.status !== 'ok' || !Array.isArray(p.data)) { tbody.replaceChildren(); return; }
+
+    const rows = visible(p.data);
+    if (!rows.length) { tbody.replaceChildren(note(state.q.trim() ? 'No players match your search.' : 'No players here yet.')); return; }
+
+    tbody.replaceChildren(...rows.map((r) => {
+      const tr = document.createElement('tr');
+      tr.setAttribute('data-key', encodeURIComponent(r.society) + ',' + encodeURIComponent(r.entry_id));
+      const score = cell(r.score == null ? '' : fmt(r.score), r.score == null ? 'tt-right tt-nowrap' : 'tt-right tt-score');
+      if (r.score == null) {
+        const chip = document.createElement('span');
+        chip.className = 'tt-chip';
+        chip.textContent = 'Not played';
+        score.append(chip);
+      }
+      tr.append(
+        cell(r.name, 'tt-name'),
+        cell(r.mobile, 'tt-nowrap tt-soft'),
+        cell(r.society, 'tt-nowrap tt-soc' + (r.society === 'Kanakia Sevens' ? ' tt-soc-a' : '')),
+        cell(r.wing, 'tt-soft'),
+        cell(r.flat, 'tt-soft'),
+        score
+      );
+      return tr;
+    }));
+  });
+
+  // The chart: one point per game, left to right in the order played.
+  dash.draw('score-chart', (el) => {
+    const g = dash.data('games');
+    el.classList.toggle('dash-skeleton', g.status === 'loading');
+    const say = (words) => {
+      const p = document.createElement('p');
+      p.className = 'tt-chart-note';
+      p.textContent = words;
+      el.replaceChildren(p);
+    };
+    if (g.status === 'error') { say('The scores could not be loaded. Reload the page to try again.'); return; }
+    if (g.status !== 'ok' || !Array.isArray(g.data)) { el.replaceChildren(); return; }
+    const pts = g.data;
+    if (!pts.length) { say('No games played yet.'); return; }
+
+    const W = Math.max(240, el.clientWidth || 0);
+    const H = 240;
+    const y = d3.scaleLinear().domain([0, d3.max(pts, (d) => d.score) || 1]).nice(4);
+    const yTicks = y.ticks(4);
+    const left = 14 + d3.max(yTicks, (t) => fmt(t).length) * 7;
+    const m = {top: 12, right: 14, bottom: 30, left: left};
+    y.range([H - m.bottom, m.top]);
+    const x = (i) => (pts.length === 1 ? (m.left + W - m.right) / 2 : m.left + (i / (pts.length - 1)) * (W - m.left - m.right));
+    const timeOf = (d) => {
+      const parts = String(d.played_at || '').split(', ');
+      const t = /^(\d{1,2}:\d{2})(?::\d{2})? ?([AP]M)$/i.exec(parts[1] || '');
+      return t ? t[1] + ' ' + t[2].toUpperCase() : 'Game ' + d.order;
+    };
+
+    const svg = d3.create('svg')
+      .attr('viewBox', '0 0 ' + W + ' ' + H)
+      .attr('role', 'img')
+      .attr('aria-label', 'Score of each of the ' + pts.length + ' games played, in the order they were played. Highest score ' + fmt(d3.max(pts, (d) => d.score)) + '.');
+    const gradId = 'tt-fade-' + Math.random().toString(36).slice(2, 8);
+    const grad = svg.append('defs').append('linearGradient').attr('id', gradId).attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 1);
+    grad.append('stop').attr('offset', '0%').attr('stop-color', '#ffffff').attr('stop-opacity', 0.22);
+    grad.append('stop').attr('offset', '100%').attr('stop-color', '#ffffff').attr('stop-opacity', 0);
+
+    yTicks.forEach((t) => {
+      svg.append('line').attr('class', 'tt-grid').attr('x1', m.left).attr('x2', W - m.right).attr('y1', y(t)).attr('y2', y(t));
+      svg.append('text').attr('class', 'tt-tick').attr('x', m.left - 10).attr('y', y(t)).attr('dy', '0.32em').attr('text-anchor', 'end').text(fmt(t));
+    });
+
+    if (pts.length > 1) {
+      svg.append('path').attr('fill', 'url(#' + gradId + ')')
+        .attr('d', d3.area().x((d, i) => x(i)).y0(y(0)).y1((d) => y(d.score))(pts));
+      svg.append('path').attr('class', 'tt-line')
+        .attr('d', d3.line().x((d, i) => x(i)).y((d) => y(d.score))(pts));
+    }
+    if (pts.length <= 40) {
+      pts.forEach((d, i) => svg.append('circle').attr('class', 'tt-point').attr('cx', x(i)).attr('cy', y(d.score)).attr('r', 3.5));
+    }
+
+    // A few time labels along the bottom, kept apart at any width.
+    const room = Math.max(1, Math.floor((W - m.left - m.right) / 90));
+    const count = Math.min(pts.length, room + 1);
+    const picks = count <= 1 ? [0] : d3.range(count).map((k) => Math.round((k * (pts.length - 1)) / (count - 1)));
+    Array.from(new Set(picks)).forEach((i) => {
+      const anchor = pts.length === 1 ? 'middle' : i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle';
+      svg.append('text').attr('class', 'tt-tick').attr('x', x(i)).attr('y', H - 8).attr('text-anchor', anchor).text(timeOf(pts[i]));
+    });
+
+    const rule = svg.append('line').attr('class', 'tt-rule').attr('y1', m.top).attr('y2', H - m.bottom).style('display', 'none');
+    const dot = svg.append('circle').attr('class', 'tt-point').attr('r', 5).style('display', 'none');
+
+    const tip = document.createElement('div');
+    tip.className = 'tt-tip';
+    tip.hidden = true;
+    const tipWhen = document.createElement('div');
+    tipWhen.className = 'tt-tip-when';
+    const tipRow = document.createElement('div');
+    tipRow.className = 'tt-tip-row';
+    const tipMark = document.createElement('i');
+    const tipName = document.createElement('span');
+    const tipScore = document.createElement('b');
+    tipRow.append(tipMark, tipName, tipScore);
+    const tipSoc = document.createElement('div');
+    tipSoc.className = 'tt-tip-soc';
+    tip.append(tipWhen, tipRow, tipSoc);
+
+    const show = (event) => {
+      const box = el.getBoundingClientRect();
+      const px = ((event.clientX - box.left) / (box.width || W)) * W;
+      let best = 0;
+      pts.forEach((d, i) => { if (Math.abs(x(i) - px) < Math.abs(x(best) - px)) best = i; });
+      const d = pts[best];
+      rule.attr('x1', x(best)).attr('x2', x(best)).style('display', null);
+      dot.attr('cx', x(best)).attr('cy', y(d.score)).style('display', null);
+      tipWhen.textContent = d.played_at || 'Game ' + d.order;
+      tipName.textContent = d.name;
+      tipScore.textContent = fmt(d.score);
+      tipSoc.textContent = d.society;
+      tip.hidden = false;
+      const scale = (box.width || W) / W;
+      const wide = tip.offsetWidth;
+      const tall = tip.offsetHeight;
+      let leftPx = x(best) * scale + 14;
+      if (leftPx + wide > box.width) leftPx = x(best) * scale - wide - 14;
+      leftPx = Math.max(0, Math.min(leftPx, box.width - wide));
+      const topPx = Math.max(0, y(d.score) * scale - tall - 10);
+      tip.style.transform = 'translate(' + leftPx + 'px,' + topPx + 'px)';
+    };
+    const hide = () => {
+      tip.hidden = true;
+      rule.style('display', 'none');
+      dot.style('display', 'none');
+    };
+    svg.append('rect').attr('x', 0).attr('y', 0).attr('width', W).attr('height', H).attr('fill', 'transparent')
+      .on('pointermove', show).on('pointerdown', show).on('pointerleave', hide);
+
+    el.replaceChildren(svg.node(), tip);
+  });
+
+  // Outside the drawings: only classes, `hidden` and aria states are set here.
+  dash.onData(() => {
+    const p = dash.data('players');
+    document.querySelectorAll('.tt-wait').forEach((el) => el.classList.toggle('dash-skeleton', p.status === 'loading'));
+
+    const s = dash.data('summary');
+    const row = s.status === 'ok' && Array.isArray(s.data) ? s.data[0] : null;
+    const nobody = !!row && row.top_score == null;
+    document.querySelectorAll('#top-line').forEach((el) => { el.hidden = nobody; });
+  });
+
+  const redrawTable = () => { dash.draw('rows'); dash.draw('shown'); };
+
+  document.querySelectorAll('.tt-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      state.society = tab.getAttribute('data-society') || '';
+      document.querySelectorAll('.tt-tab').forEach((other) => {
+        other.classList.toggle('tt-on', other === tab);
+        other.setAttribute('aria-pressed', String(other === tab));
+      });
+      redrawTable();
+    });
+  });
+
+  document.querySelectorAll('#player-search').forEach((box) => {
+    box.addEventListener('input', () => { state.q = box.value; redrawTable(); });
+  });
+
+  document.querySelectorAll('.tt-nav-item[data-goto]').forEach((item) => {
+    item.addEventListener('click', () => {
+      const target = document.getElementById(item.getAttribute('data-goto'));
+      const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (target) target.scrollIntoView({behavior: calm ? 'auto' : 'smooth', block: 'start'});
+      document.querySelectorAll('.tt-nav-item[data-goto]').forEach((other) => other.classList.toggle('tt-on', other === item));
+    });
+  });
+
+  // Keep the page current while it is open and on screen.
+  setInterval(() => {
+    if (document.hidden) return;
+    ['kanakia', 'oberoi'].forEach((id) => {
+      const s = dash.data(id);
+      if ((s.status === 'ok' || s.status === 'error') && !s.refreshing) dash.refresh(id);
+    });
+  }, 30000);
+
+  dash.start();
+</script>
+</body>
+</html>
