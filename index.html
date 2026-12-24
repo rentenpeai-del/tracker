@@ -11,7 +11,7 @@
   html, body { margin: 0; background: #232326; }
   body { box-sizing: border-box; min-height: 100vh; padding: clamp(10px, 3vw, 40px); }
   .tt-page { max-width: 1320px; margin: 0 auto; box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45); }
-  .tt-updated { margin: -10px 0 0; color: #737373; font-size: 12px; }
+  .tt-updated { margin: 0; color: #737373; font-size: 12px; }
   .dash-skeleton { color: transparent !important; background: rgba(255, 255, 255, 0.07); border-radius: 8px; }
   .dash-skeleton > * { visibility: hidden; }
   .tt-page {
@@ -51,7 +51,17 @@
 
   /* Main */
   .tt-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 22px; background: var(--tt-main); border-left: 1px solid var(--tt-line); }
-  .tt-title { margin: 0 0 2px; font-size: 19px; font-weight: 500; letter-spacing: -0.01em; color: var(--tt-text); }
+  .tt-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+  .tt-top-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .tt-refresh { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--tt-line); background: var(--tt-raised); color: var(--tt-text); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+  .tt-refresh:hover { background: #2a2a2a; }
+  .tt-refresh:focus-visible { outline: 2px solid var(--tt-text); outline-offset: 2px; }
+  .tt-refresh:disabled { color: var(--tt-muted); cursor: default; }
+  @media (prefers-reduced-motion: no-preference) {
+    .tt-refresh.tt-busy .tt-icon { animation: tt-spin 0.9s linear infinite; }
+  }
+  @keyframes tt-spin { to { transform: rotate(360deg); } }
+  .tt-title { margin: 0; font-size: 19px; font-weight: 500; letter-spacing: -0.01em; color: var(--tt-text); }
   .tt-card { min-width: 0; padding: 22px 24px; border-radius: 16px; background: var(--tt-card); border: 1px solid var(--tt-line); }
   .tt-label { margin: 0; color: #d4d4d4; font-size: 13px; font-weight: 500; }
   .tt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
@@ -138,11 +148,6 @@
           <svg class="tt-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 13.5c.4-2.4 2.2-3.8 4.5-3.8s4.1 1.4 4.5 3.8"/><path d="M10.5 3.2a2.5 2.5 0 0 1 0 4.6"/><path d="M12.4 10.2c1.2.6 1.9 1.7 2.1 3.3"/></svg>
           Players
         </button>
-        <p class="tt-nav-label">Source</p>
-        <a class="tt-nav-item" href="https://docs.google.com/spreadsheets/d/1arAs-DyTSnZjcQdsEvAi_iMZLz2vtoyJEFA4O51FvTI/edit?usp=sharing" target="_blank" rel="noopener noreferrer">
-          <svg class="tt-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M2.5 6.5h11M2.5 10h11M6.5 6.5v7"/></svg>
-          Google Sheet
-        </a>
       </nav>
       <div class="tt-side-foot">
         <p class="tt-live"><span class="tt-dot" aria-hidden="true"></span>Live</p>
@@ -154,8 +159,16 @@
     </aside>
 
     <main class="tt-main">
-      <h1 class="tt-title" id="title">Tap Tap players</h1>
+      <div class="tt-top">
+        <div class="tt-top-text">
+          <h1 class="tt-title" id="title">Tap Tap players</h1>
       <p class="tt-updated" id="tt-updated" role="status">Loading…</p>
+        </div>
+        <button type="button" class="tt-refresh" id="refresh-data">
+          <svg class="tt-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 0 1-9.9 3.3"/><path d="M2.5 8a5.5 5.5 0 0 1 9.9-3.3"/><path d="M12.6 2v2.8H9.8"/><path d="M3.4 14v-2.8h2.8"/></svg>
+          Refresh data
+        </button>
+      </div>
 
       <section class="tt-tiles" id="totals" aria-label="Player totals">
         <div class="tt-card" id="tile-kanakia" data-embeddable>
@@ -716,7 +729,34 @@
     el.replaceChildren(svg.node(), tip);
   });
 
-  // Outside the drawings: only classes, `hidden` and aria states are set here.
+  // The Refresh data button reads both tabs again. It is switched off while a read is under way.
+  const tabs = ['kanakia', 'oberoi'];
+  let holdUntil = 0;
+  let recheck = null;
+  const syncRefresh = () => {
+    const busy = Date.now() < holdUntil || tabs.some((id) => {
+      const s = dash.data(id);
+      return s.status === 'loading' || s.refreshing;
+    });
+    document.querySelectorAll('#refresh-data').forEach((button) => {
+      button.disabled = busy;
+      button.classList.toggle('tt-busy', busy);
+    });
+    clearTimeout(recheck);
+    if (busy) recheck = setTimeout(syncRefresh, 700);
+  };
+  document.querySelectorAll('#refresh-data').forEach((button) => {
+    button.addEventListener('click', () => {
+      holdUntil = Date.now() + 700;
+      tabs.forEach((id) => {
+        const s = dash.data(id);
+        if (s.status !== 'loading' && !s.refreshing) dash.refresh(id);
+      });
+      syncRefresh();
+    });
+  });
+
+  // Outside the drawings: only classes, `hidden`, `disabled` and aria states are set here.
   dash.onData(() => {
     const p = dash.data('players');
     document.querySelectorAll('.tt-wait').forEach((el) => el.classList.toggle('dash-skeleton', p.status === 'loading'));
@@ -725,6 +765,8 @@
     const row = s.status === 'ok' && Array.isArray(s.data) ? s.data[0] : null;
     const nobody = !!row && row.top_score == null;
     document.querySelectorAll('#top-line').forEach((el) => { el.hidden = nobody; });
+
+    syncRefresh();
   });
 
   const redrawTable = () => { dash.draw('rows'); dash.draw('shown'); };
@@ -756,7 +798,7 @@
   // Keep the page current while it is open and on screen.
   setInterval(() => {
     if (document.hidden) return;
-    ['kanakia', 'oberoi'].forEach((id) => {
+    tabs.forEach((id) => {
       const s = dash.data(id);
       if ((s.status === 'ok' || s.status === 'error') && !s.refreshing) dash.refresh(id);
     });
